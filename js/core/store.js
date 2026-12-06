@@ -612,22 +612,6 @@ export function resetAll() {
   dirtyHook();
 }
 
-export function clearDemo() {
-  commit(s => {
-    s.habits = []; s.checkins = []; s.goals = [];
-    s.tasks = s.tasks.filter(t => !s.meta.demo ? true : true);
-    // 只清空示例生成的记录，保留用户后来添加的（按 createdAt 判断）
-    const born = s.meta.createdAt;
-    const keep = x => (x.createdAt || 0) > born + 3000;
-    s.tasks = s.tasks.filter(keep);
-    s.events = s.events.filter(keep);
-    s.anniversaries = s.anniversaries.filter(keep);
-    s.workouts = s.workouts.filter(keep);
-    s.body = s.body.filter(keep);
-    s.meta.demo = false;
-  });
-}
-
 /** 合并两份数据：按 id + updatedAt 取新，删除以墓碑表达 */
 export function mergeStates(local, remote) {
   if (!remote) return local;

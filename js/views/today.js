@@ -42,7 +42,6 @@ function render(root) {
   const html = `
     ${dim === 'day' ? dayTopbar(s, isToday) : rangeTopbar(isToday)}
     <div class="page stack">
-      ${s.meta.demo ? demoBanner() : ''}
       <div class="seg" data-seg>
         <button data-dim="day" class="${dim === 'day' ? 'on' : ''}">日</button>
         <button data-dim="week" class="${dim === 'week' ? 'on' : ''}">周</button>
@@ -65,11 +64,6 @@ function render(root) {
 }
 
 const filterChip = (k, label) => `<button class="chip ${filters[k] ? 'on' : ''}" data-f="${k}">${label}</button>`;
-
-function demoBanner() {
-  return `<div class="banner"><div class="grow"><b>首次使用·示例数据</b><br/>先随便点点看，随时可以清空重来。</div>
-    <button data-clear-demo>清空</button></div>`;
-}
 
 function dayTopbar(s, isToday) {
   const d = parseYmd(cursor);
@@ -400,10 +394,6 @@ function wire(root) {
   });
   root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
     filters[b.dataset.f] = !filters[b.dataset.f]; saveUI(); render(root);
-  });
-  root.querySelector('[data-clear-demo]')?.addEventListener('click', async () => {
-    const { clearDemo } = await import('../core/store.js');
-    clearDemo(); toast('示例数据已清空');
   });
   root.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => shift(-1));
   root.querySelectorAll('[data-next]').forEach(b => b.onclick = () => shift(1));

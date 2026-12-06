@@ -1,4 +1,4 @@
-/* timer.js — 运动倒计时（5 秒准备 / 目标时间 / 一半播报 / 最后 10 秒倒数 / 自定义目标） */
+/* timer.js — 运动倒计时（5 秒准备逐秒倒数 / 目标时间 / 一半播报 / 最后 10 秒倒数 / 自定义目标） */
 import { alive, upsert, mk, getState } from '../core/store.js';
 import { icon, toast, esc, openSheet } from '../core/ui.js';
 import { todayKey, ymd, addDays, parseYmd, WD, weekDates } from '../core/util.js';
@@ -127,7 +127,7 @@ function render(root, { keepState = false } = {}) {
       </div>
 
       <p class="tiny dim center" style="max-width:310px;line-height:1.7">
-        ${ttsSupported() ? `点开始先给 ${PREP} 秒准备，再正式计时；一半、最后 10 秒会播报。` : `点开始先给 ${PREP} 秒准备，再正式计时；当前浏览器不支持语音播报。`}
+        ${ttsSupported() ? `点开始先逐秒倒数 ${PREP} 秒准备，再正式计时；一半、最后 10 秒会播报。` : `点开始先倒数 ${PREP} 秒准备，再正式计时；当前浏览器不支持语音播报。`}
         长按项目名可以改名、删除或拖动排序。
       </p>
     </div>
@@ -178,12 +178,12 @@ function start() {
   if (remain <= 0) remain = total;
   resetMarks();
   phase = 'prep';
-  prepShown = PREP + 1;
+  prepShown = PREP;
   prepEnd = performance.now() + PREP * 1000;
   const el = rootEl.querySelector('[data-play]');
   if (el) el.innerHTML = icon('pause', 26);
   paint();
-  speak(`准备，${cnNumber(PREP)}秒后开始`);
+  if (ttsSupported()) speak(cnNumber(PREP), { rate: 1.05 });
   raf = requestAnimationFrame(tick);
 }
 
@@ -224,7 +224,11 @@ function tick() {
       return;
     }
     const n = Math.ceil(left);
-    if (n !== prepShown) { prepShown = n; beep(520, 0.05); }
+    if (n !== prepShown) {
+      prepShown = n;
+      beep(520, 0.05);
+      if (ttsSupported()) speak(cnNumber(n), { rate: 1.05 });
+    }
     paint();
     raf = requestAnimationFrame(tick);
     return;
@@ -314,7 +318,7 @@ function wire(root) {
   };
   root.querySelector('[data-reset]').onclick = () => { if (isBusy() || phase === 'paused' || remain !== total) reset(); };
   root.querySelector('[data-finish]').onclick = () => { if (isBusy() || phase === 'paused' || remain < total) finish(false); };
-  root.querySelector('[data-help]').onclick = () => speak(`${selType}，目标 ${fmtTarget(total)}。点击中间按钮开始，会给五秒准备时间。`);
+  root.querySelector('[data-help]').onclick = () => speak(`${selType}，目标 ${fmtTarget(total)}。点击中间按钮开始，会先逐秒倒数五秒准备。`);
   root.querySelector('.page')?.addEventListener('click', e => {
     if (!editing || suppressClick) return;
     if (!e.target.closest('[data-types]')) { editing = false; render(root); }
