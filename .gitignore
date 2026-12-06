@@ -1,0 +1,12 @@
+# 依赖（本项目零依赖，npm run check 也不需要装包，仅防御性忽略）
+node_modules/
+
+# 本机导出的数据备份（数据在浏览器里，不进仓库）
+yumi-backup-*.json
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
