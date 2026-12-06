@@ -10,8 +10,8 @@
  *      的行级权限（RLS）保证 —— 每个人只能读写自己的行。
  */
 export const SUPABASE = {
-  url: '',
-  key: ''
+  url: 'https://jjzpofxuifhvmcggqxun.supabase.co',
+  key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpqenBvZnh1aWZodm1jZ2dxeHVuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1Njc0ODIsImV4cCI6MjExMjE0MzQ4Mn0.o6q59TwZhVrWD2aj8LVROMnDj_757KKxI-KDZcWWnh8'
 };
 
 export function hasBuiltin() {

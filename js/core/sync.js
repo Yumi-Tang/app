@@ -66,8 +66,13 @@ async function req(path, { method = 'GET', body, token, headers = {}, raw = fals
 const normUrl = u => String(u || '').trim().replace(/\/$/, '');
 
 export async function testConnection(url, key) {
-  const r = await fetch(normUrl(url) + '/rest/v1/', { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+  const r = await fetch(normUrl(url) + '/auth/v1/settings', { headers: { apikey: key } });
   if (!r.ok) throw new Error(`连接失败（HTTP ${r.status}），请检查 URL 与 anon key`);
+  let settings = null;
+  try { settings = await r.json(); } catch { }
+  if (settings && settings.external && settings.external.email === false) {
+    throw new Error('连接成功，但邮箱登录未开启：Supabase → Authentication → Sign In / Providers → Email 打开 Enable Email provider');
+  }
   return true;
 }
 

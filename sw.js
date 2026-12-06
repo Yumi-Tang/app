@@ -1,5 +1,5 @@
 /* sw.js — 离线壳缓存。更新版本号即可让客户端拉新版本，不动用户数据 */
-const VERSION = 'yumi-v1.6.0';
+const VERSION = 'yumi-v1.6.1';
 const SHELL = [
   './',
   './index.html',
