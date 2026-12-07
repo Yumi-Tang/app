@@ -41,6 +41,3 @@ export function watchTheme() {
   mq = window.matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', () => { if (current === 'auto') applyTheme('auto'); });
 }
-
-export const currentTheme = () => current;
-export const currentStyle = () => style;

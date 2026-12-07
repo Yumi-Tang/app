@@ -1,5 +1,5 @@
 /* sync.js — Supabase 账号与跨设备同步（REST，无 SDK） */
-import { getState, replaceState, mergeStates, load, switchScope, persist, getScope, snapshot } from './store.js';
+import { getState, replaceState, mergeStates, switchScope, persist, getScope, snapshot } from './store.js';
 import { SUPABASE, hasBuiltin } from './env.js';
 
 const CFG_KEY = 'yumi.sb.config';
@@ -20,10 +20,8 @@ function writeJSON(k, v) { try { v ? localStorage.setItem(k, JSON.stringify(v)) 
 const effective = () => hasBuiltin() ? { url: SUPABASE.url, key: SUPABASE.key } : cfg;
 
 export const getConfig = () => ({ ...effective(), builtin: hasBuiltin() });
-export const isConfigured = () => { const c = effective(); return !!(c.url && c.key); };
-export const isBuiltin = () => hasBuiltin();
-export const getSession = () => session;
-export const getUser = () => session?.user || null;
+const isConfigured = () => { const c = effective(); return !!(c.url && c.key); };
+const getUser = () => session?.user || null;
 export const getStatus = () => ({ status, errorMsg, configured: isConfigured(), user: getUser() });
 
 export function onStatus(fn) { subs.add(fn); return () => subs.delete(fn); }
@@ -286,5 +284,3 @@ export async function restoreSession() {
     return null;
   }
 }
-
-export const authEmail = () => getUser()?.email || '';

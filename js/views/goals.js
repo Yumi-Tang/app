@@ -1,6 +1,6 @@
 /* goals.js — 人生九宫格目标管理 */
-import { getState, subscribe, alive, areaProgress, goalProgress, patchSettings, patch, remove, upsert, mk } from '../core/store.js';
-import { icon, toast, openSheet, esc, promptDialog, confirmDialog, ringSVG } from '../core/ui.js';
+import { getState, subscribe, alive, areaProgress, goalProgress, patchSettings } from '../core/store.js';
+import { icon, toast, openSheet, esc, promptDialog, ringSVG } from '../core/ui.js';
 import { goalSheet } from './forms.js';
 import { clamp } from '../core/util.js';
 

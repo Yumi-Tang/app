@@ -188,7 +188,6 @@ svg{display:block}
   border:1px solid transparent;
 }
 .card.flat{box-shadow:none;border-color:var(--line);background:var(--surface-2)}
-.card.pad-lg{padding:20px}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 .card-title{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--ink-2);display:flex;align-items:center;gap:6px}
 .card-title .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
@@ -216,7 +215,6 @@ html[data-theme="dark"] .quote{background:linear-gradient(135deg,#1D2127,#2A2F38
 .tile .k{font-size:11px;color:var(--ink-3);letter-spacing:.04em}
 .tile .v{font-size:19px;font-weight:650;letter-spacing:-.03em;line-height:1.3;margin-top:2px}
 .tile .v small{font-size:11px;font-weight:500;color:var(--ink-3);margin-left:1px}
-.tiles.two{grid-template-columns:repeat(2,1fr)}
 .tiles.three{grid-template-columns:repeat(3,1fr)}
 
 /* ---------- buttons ---------- */
@@ -237,7 +235,6 @@ html[data-theme="dark"] .btn.primary{background:#F2F3F5;color:#12141A}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .btn-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:999px;font-size:12px;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
 .btn-pill.on{background:var(--ink);color:var(--bg);border-color:transparent}
-.btn-pill.accent-on{background:var(--accent-2);color:var(--accent);border-color:transparent}
 
 /* ---------- chips / segmented ---------- */
 .chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
@@ -604,8 +601,6 @@ html[data-theme="dark"] .g9 .cell.center{background:#F2F3F5;color:#12141A}
 .heat i[data-l="2"]{background:color-mix(in srgb,var(--ok) 52%,transparent)}
 .heat i[data-l="3"]{background:color-mix(in srgb,var(--ok) 74%,transparent)}
 .heat i[data-l="4"]{background:var(--ok)}
-.legend{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--ink-3)}
-.legend i{width:9px;height:9px;border-radius:2px;background:var(--line-2)}
 
 /* ---------- 复盘 ---------- */
 .grat{display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:14px;line-height:1.55}
@@ -674,7 +669,6 @@ html[data-theme="dark"] .timer-acts .main{background:#F2F3F5;color:#12141A}
 .li .bd b{display:block;font-size:14.5px;font-weight:500}
 .li .bd span{font-size:11.5px;color:var(--ink-3);display:block;margin-top:1px}
 .li .rt{font-size:12.5px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
-.li .chev{color:var(--ink-3);width:16px;height:16px}
 
 /* ---------- toast ---------- */
 .toast{
@@ -688,14 +682,10 @@ html[data-theme="dark"] .timer-acts .main{background:#F2F3F5;color:#12141A}
 html[data-theme="dark"] .toast{background:rgba(242,243,245,.96);color:#12141A}
 
 /* ---------- utilities ---------- */
-.nowrap{white-space:nowrap}
 .ellip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mt4{margin-top:4px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
-.mb8{margin-bottom:8px}.mb12{margin-bottom:12px}
+.mt12{margin-top:12px}
+.mb8{margin-bottom:8px}
 .center{text-align:center}
-.hidden{display:none!important}
-.scroll-x{overflow-x:auto;scrollbar-width:none}
-.scroll-x::-webkit-scrollbar{display:none}
 
 /* ---------- 身体变化 ---------- */
 .body-big{font-size:42px;font-weight:650;letter-spacing:-.05em;line-height:1.05;font-variant-numeric:tabular-nums}

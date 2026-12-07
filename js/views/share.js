@@ -1,7 +1,7 @@
 /* share.js(view) — 小红书分享图生成 */
 import { renderShare, downloadCanvas, TEMPLATES } from '../core/share.js';
 import { getState, patchSettings } from '../core/store.js';
-import { icon, toast, esc, openSheet } from '../core/ui.js';
+import { icon, toast, openSheet } from '../core/ui.js';
 import { todayKey, humanDate } from '../core/util.js';
 
 let privacy = false;

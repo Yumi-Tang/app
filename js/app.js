@@ -1,5 +1,5 @@
 /* app.js — 启动、路由、导航、全局语音入口 */
-import { load, getState, subscribe, emit, onDirty, learn } from './core/store.js';
+import { load, getState, onDirty, learn } from './core/store.js';
 import { restoreSession, scheduleSync } from './core/sync.js';
 import { injectLearn } from './core/intent.js';
 import { applyTheme, applyStyle, watchTheme } from './core/theme.js';
@@ -197,7 +197,6 @@ function renderFab() {
   document.getElementById('fab').addEventListener('click', () => openVoice());
 }
 
-let fabDragging = false;
 function setupFabDrag() {
   /* 保留指针反馈：按下缩放，纯点击打开语音 */
   const fab = document.getElementById('fab');

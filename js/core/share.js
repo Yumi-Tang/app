@@ -1,7 +1,6 @@
 /* share.js — 1080×1440 小红书分享图（canvas 绘制，本地生成不上传） */
-import { ymd, todayKey, parseYmd, humanDate, WD, weekDates, addDays, catOf, quoteOfDay, clamp } from './util.js';
-import { alive, getState, tasksOf, eventsOf, areaProgress, goalProgress, habitRate, habitTargetText, habitStreak, getCheckin, dayCompletion } from './store.js';
-import { icon } from './ui.js';
+import { todayKey, parseYmd, humanDate, WD, weekDates, catOf, quoteOfDay } from './util.js';
+import { alive, getState, tasksOf, eventsOf, areaProgress, habitRate, habitTargetText, habitStreak, getCheckin, dayCompletion } from './store.js';
 
 const W = 1080, H = 1440, PAD = 72;
 const INK = '#15171C', INK2 = '#6B7078', INK3 = '#A2A7AE', LINE = '#E7E7E1', BG = '#F5F5F2', CARD = '#FFFFFF', ACC = '#E8513C';

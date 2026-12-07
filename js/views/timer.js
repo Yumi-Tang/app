@@ -1,7 +1,7 @@
 /* timer.js — 运动倒计时（5 秒准备逐秒倒数 / 目标时间 / 一半播报 / 最后 10 秒倒数 / 自定义目标） */
 import { alive, upsert, mk, getState } from '../core/store.js';
 import { icon, toast, esc, openSheet } from '../core/ui.js';
-import { todayKey, ymd, addDays, parseYmd, WD, weekDates } from '../core/util.js';
+import { todayKey, ymd, weekDates } from '../core/util.js';
 import { speak, beep, unlockAudio, stopSpeak, ttsSupported, cnNumber } from '../core/speech.js';
 
 /* 内置项目与默认目标（秒）：首次使用时的默认列表，之后以本地保存的顺序为准 */

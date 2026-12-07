@@ -7,7 +7,7 @@ import {
   todayKey, ymd, parseYmd, addDays, weekDates, weekRange, humanDate, relativeDay,
   WD, WD_FULL, CATS, catOf, quoteOfDay, shortDate, monthKey, minutesOf, timeOf, clamp, pct, evTimeText
 } from '../core/util.js';
-import { icon, toast, openSheet, esc, ringSVG } from '../core/ui.js';
+import { icon, toast, openSheet, esc } from '../core/ui.js';
 import { dayBadge } from '../core/lunar.js';
 import { eventSheet, taskSheet, annivSheet, quoteSheet } from './forms.js';
 import { speak, stopSpeak, ttsSupported } from '../core/speech.js';

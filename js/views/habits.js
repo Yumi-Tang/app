@@ -3,9 +3,9 @@ import {
   getState, subscribe, alive, getCheckin, upsert, remove, patch, patchSettings,
   habitTargetText, habitShortTarget, habitRate, habitStreak, setCheckinValue, habitScheduledOn, habitDoneOn, habitInRange
 } from '../core/store.js';
-import { icon, toast, esc, ringSVG } from '../core/ui.js';
+import { icon, toast, esc } from '../core/ui.js';
 import { habitSheet } from './forms.js';
-import { todayKey, ymd, parseYmd, addDays, weekDates, weekRange, WD, clamp, pct, addMonths } from '../core/util.js';
+import { todayKey, ymd, parseYmd, addDays, weekDates, weekRange, WD } from '../core/util.js';
 import { line, autoRedraw } from '../core/charts.js';
 
 let anchor = todayKey();

@@ -1,13 +1,13 @@
 /* util.js — 日期、文案与零碎工具（无依赖） */
-export const APP_VERSION = '1.6.4';
+export const APP_VERSION = '1.6.5';
 export const isEnterSubmit = e => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
-export const pad2 = n => String(n).padStart(2, '0');
+const pad2 = n => String(n).padStart(2, '0');
 export const ymd = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 export const parseYmd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 export const todayKey = () => ymd(new Date());
 export const addDays = (d, n) => { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; };
 export const addMonths = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); return x; };
-export const startOfWeek = (d = new Date()) => {
+const startOfWeek = (d = new Date()) => {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const shift = (x.getDay() + 6) % 7;
   x.setDate(x.getDate() - shift);
@@ -27,7 +27,7 @@ export const isoWeekKey = (d = new Date()) => {
   const week = 1 + Math.round((t - firstThu) / 604800000);
   return `${t.getFullYear()}-W${pad2(week)}`;
 };
-export const dayDiff = (a, b) => Math.round((parseYmd(a) - parseYmd(b)) / 86400000);
+const dayDiff = (a, b) => Math.round((parseYmd(a) - parseYmd(b)) / 86400000);
 export const WD = ['日', '一', '二', '三', '四', '五', '六'];
 export const WD_FULL = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 export const humanDate = key => {
@@ -45,16 +45,9 @@ export const relativeDay = key => {
 };
 export const minutesOf = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 export const timeOf = m => `${pad2(Math.floor(m / 60) % 24)}:${pad2(m % 60)}`;
-export const durText = m => {
-  if (m >= 60) { const h = Math.floor(m / 60), r = m % 60; return r ? `${h} 小时 ${r} 分` : `${h} 小时`; }
-  return `${m} 分钟`;
-};
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const uid = (p = 'i') => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-export const debounce = (fn, ms = 200) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-export const sum = (arr, f = x => x) => arr.reduce((a, b) => a + f(b), 0);
 export const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
-export const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const CATS = [
   { id: 'work', name: '工作', color: 'var(--c-work)', hex: '#3D6FE5' },
@@ -66,15 +59,9 @@ export const CATS = [
 ];
 export const catOf = id => CATS.find(c => c.id === id) || CATS[0];
 
-export const PRIORITY = [
-  { id: 3, name: '重要', color: 'var(--accent)' },
-  { id: 2, name: '普通', color: 'var(--ink-3)' },
-  { id: 1, name: '轻松', color: 'var(--ok)' }
-];
-
 export const MOODS = ['😞', '😐', '🙂', '😌', '🤩'];
 
-export const QUOTES = [
+const QUOTES = [
   { t: '把今天过好，就已经比昨天的自己更靠近想去的地方。', k: '激励' },
   { t: '慢一点没关系，方向对了就一直在靠近。', k: '舒缓' },
   { t: '你不必每天都满格，能重新开始就已经很好。', k: '舒缓' },

@@ -1,8 +1,7 @@
 /* anniversary.js — 纪念日 */
-import { subscribe, alive, annivInfo, patch, remove } from '../core/store.js';
-import { icon, toast, esc } from '../core/ui.js';
+import { subscribe, alive, annivInfo } from '../core/store.js';
+import { icon, esc } from '../core/ui.js';
 import { annivSheet } from './forms.js';
-import { parseYmd, todayKey, humanDate } from '../core/util.js';
 
 let unsub = null;
 

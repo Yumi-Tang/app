@@ -135,8 +135,6 @@ export function promptDialog({ title, label = '', value = '', placeholder = '', 
   });
 }
 
-export const bind = (root, sel, ev, fn) => root.querySelectorAll(sel).forEach(n => n.addEventListener(ev, fn));
-
 export function ringSVG(size, stroke, value, color = 'currentColor', track = 'var(--line-2)') {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">

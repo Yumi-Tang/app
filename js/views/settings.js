@@ -1,5 +1,5 @@
 /* settings.js — 账号 / 云同步 / 外观 / 数据 / 隐私 */
-import { getState, patchSettings, patchProfile, exportJSON, importJSON, resetAll, getScope, listSnapshots, restoreSnapshot } from '../core/store.js';
+import { getState, patchSettings, patchProfile, exportJSON, importJSON, resetAll, listSnapshots, restoreSnapshot } from '../core/store.js';
 import * as sync from '../core/sync.js';
 import { icon, toast, esc, openSheet, confirmDialog, promptDialog } from '../core/ui.js';
 import { applyTheme, applyStyle, STYLES } from '../core/theme.js';

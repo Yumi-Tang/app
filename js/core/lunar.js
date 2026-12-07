@@ -45,7 +45,7 @@ const yearDays = y => {
 };
 
 /** 公历 Date → 农历 { year, month, day, isLeap, monthName, dayName } */
-export function solarToLunar(date) {
+function solarToLunar(date) {
   let offset = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(1900, 0, 31)) / 86400000);
   let y = 1900;
   for (; y < 2101 && offset > 0; y++) offset -= yearDays(y);
@@ -91,7 +91,7 @@ const termDay = (y, n) => new Date(
 ).getUTCDate();
 
 /** 公历某天是不是节气，是则返回节气名 */
-export function solarTermName(date) {
+function solarTermName(date) {
   const y = date.getFullYear(), m = date.getMonth(), d = date.getDate();
   const n = m * 2;
   if (termDay(y, n) === d) return TERMS[n];
@@ -131,7 +131,7 @@ const badgeCache = new Map();
 const keyOf = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
 /** 某天的节日名（公历节日 + 农历节日 + 除夕），没有则空串 */
-export function holidayName(date, lunar = solarToLunar(date)) {
+function holidayName(date, lunar = solarToLunar(date)) {
   const solar = SOLAR_HOLIDAYS[`${date.getMonth() + 1}-${date.getDate()}`];
   if (!lunar.isLeap) {
     const lk = `${lunar.month}-${lunar.day}`;

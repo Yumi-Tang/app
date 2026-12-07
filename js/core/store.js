@@ -1,8 +1,8 @@
 /* store.js — 本地优先的数据层（具名集合 + 墓碑删除，便于云端增量合并） */
-import { uid, todayKey, addDays, ymd, weekDates, isoWeekKey, monthKey, clamp, parseYmd } from './util.js';
+import { uid, todayKey, addDays, ymd, clamp, parseYmd } from './util.js';
 
-export const SCHEMA = 3;
-export const COLLS = ['goals', 'habits', 'tasks', 'events', 'anniversaries', 'checkins', 'reviews', 'workouts', 'body', 'learning'];
+const SCHEMA = 3;
+const COLLS = ['goals', 'habits', 'tasks', 'events', 'anniversaries', 'checkins', 'reviews', 'workouts', 'body', 'learning'];
 const PREFIX = 'yumi.data.';
 const SNAP_PREFIX = 'yumi.snap.';
 const CORRUPT_PREFIX = 'yumi.corrupt.';
@@ -47,7 +47,7 @@ function blankState() {
       bodyMetrics: defaultBodyMetrics(),
       bodyGoals: {}
     },
-    meta: { createdAt: Date.now(), demo: false, seeded: false },
+    meta: { createdAt: Date.now(), seeded: false },
     goals: [], habits: [], tasks: [], events: [], anniversaries: [],
     checkins: [], reviews: [], workouts: [], body: [], learning: []
   };
@@ -159,7 +159,6 @@ function seed(s) {
   s.body.push(...sampleBodyRecords(t));
   s.settings.bodyGoals = { ...SAMPLE_BODY_GOALS };
 
-  s.meta.demo = true;
   s.meta.seeded = true;
   s.meta.habitPreset = 3;
   return s;
@@ -215,7 +214,6 @@ export function addBodySample() {
       else s.body.push(r);
     });
     s.settings.bodyGoals = { ...s.settings.bodyGoals, ...SAMPLE_BODY_GOALS };
-    s.meta.demo = true;
   });
 }
 
@@ -374,9 +372,9 @@ export const getState = () => state;
 export const getScope = () => scope;
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-export function emit() { listeners.forEach(f => { try { f(state); } catch (e) { console.error(e); } }); }
+function emit() { listeners.forEach(f => { try { f(state); } catch (e) { console.error(e); } }); }
 
-export function commit(mutator, { sync = true, silent = false } = {}) {
+function commit(mutator, { sync = true, silent = false } = {}) {
   mutator(state);
   state.updatedAt = Date.now();
   persist();
@@ -442,10 +440,6 @@ export function setCheckinValue(habitId, date, value) {
 }
 
 /* ---------------- 统计工具 ---------------- */
-export function habitWeekCount(habitId, dates) {
-  return dates.filter(d => getCheckin(habitId, d)).length;
-}
-
 export function habitTargetText(h) {
   const t = h.target || { type: 'count', value: 1, per: 'week' };
   const unit = t.unit || (t.type === 'time' ? '分钟' : '次');
@@ -539,12 +533,6 @@ export function tasksOf(date, s = state) {
 }
 export function eventsOf(date, s = state) {
   return alive('events', s).filter(e => e.date === date).sort((a, b) => a.start.localeCompare(b.start));
-}
-export function rangeCounts(dates) {
-  const ev = alive('events').filter(e => dates.includes(e.date)).length;
-  const tk = alive('tasks').filter(t => dates.includes(t.date));
-  const ck = alive('checkins').filter(c => dates.includes(c.date)).length;
-  return { events: ev, tasks: tk.length, tasksDone: tk.filter(t => t.done).length, checkins: ck };
 }
 
 /** 纪念日在某天的状态 */

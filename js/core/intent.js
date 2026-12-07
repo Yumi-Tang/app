@@ -5,7 +5,7 @@
    3) 判定意图，清洗标题，推断分类与优先级
    4) 用户确认后的字段差异会写回学习表，下次同样说法直接命中 */
 import { applyLearnings, learnings, alive, getState } from './store.js';
-import { todayKey, addDays, ymd, parseYmd, WD } from './util.js';
+import { todayKey, addDays, ymd, parseYmd } from './util.js';
 
 const CJK = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 
@@ -21,7 +21,7 @@ function cnParse(s) {
 
 const FILLER = /^(嗯|那个|呃|然后|就是|麻烦|请|帮我|给我|我想|我想要|我要|我需要|记一下|记录一下|记录|添加一个|添加|新增|加个|记个|记得|要记得|别忘了|别忘|提醒我|提醒|安排一下|安排)+/;
 
-export function normalizeText(s) {
+function normalizeText(s) {
   return String(s || '')
     .replace(/[\uff01-\uff5e]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
     .replace(/\u3000/g, ' ')
