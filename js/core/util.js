@@ -1,5 +1,5 @@
 /* util.js — 日期、文案与零碎工具（无依赖） */
-export const APP_VERSION = '1.6.3';
+export const APP_VERSION = '1.6.4';
 export const isEnterSubmit = e => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 export const pad2 = n => String(n).padStart(2, '0');
 export const ymd = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;

@@ -1,8 +1,8 @@
 /* forms.js — 复用表单弹层（日程 / 待办 / 习惯 / 目标 / 纪念日） */
 import { openSheet, toast, esc, confirmDialog, icon as svgIcon } from '../core/ui.js';
 import { upsert, patch, remove, findById, mk, alive } from '../core/store.js';
-import { listen, stopListening, asrSupported, speak } from '../core/speech.js';
-import { CATS, catOf, todayKey, uid, addDays, ymd, customQuotes, saveCustomQuotes, isEnterSubmit } from '../core/util.js';
+import { listen, stopListening, asrSupported, stopSpeak } from '../core/speech.js';
+import { CATS, catOf, todayKey, uid, ymd, customQuotes, saveCustomQuotes, isEnterSubmit } from '../core/util.js';
 
 const catChips = (sel, allowEmpty = false) => `
   <div class="pick-row" data-cats>
@@ -361,6 +361,7 @@ export function habitSheet({ id = null, preset = {} } = {}) {
   const micBtn = el.querySelector('[data-mic]');
   const voiceHint = el.querySelector('[data-voice-hint]');
   let micHandle = null;
+  let micErr = '';
   const setPick = (sel, v) => {
     el.querySelectorAll(`${sel} .pick`).forEach(x => x.classList.toggle('on', x.dataset.v === v));
   };
@@ -395,6 +396,8 @@ export function habitSheet({ id = null, preset = {} } = {}) {
   };
   micBtn.onclick = () => {
     if (micHandle) { stopListening(); return; }
+    stopSpeak();
+    micErr = '';
     voiceHint.style.display = '';
     if (!asrSupported()) { voiceHint.textContent = '这个浏览器不支持语音识别，直接打字也一样'; return; }
     voiceHint.textContent = '正在听…说完自动填进来';
@@ -403,11 +406,11 @@ export function habitSheet({ id = null, preset = {} } = {}) {
       onFinal: txt => applySpeech(txt),
       onEnd: txt => {
         micHandle = null; micBtn.classList.remove('rec');
-        if (!txt) voiceHint.textContent = '没听到内容，再点一次试试';
+        if (!txt) voiceHint.textContent = micErr || '没听到内容，再点一次试试';
       },
-      onError: msg => { micHandle = null; micBtn.classList.remove('rec'); if (msg) toast(msg); }
+      onError: msg => { micErr = msg || ''; if (msg) toast(msg); }
     });
-    if (!micHandle) { micBtn.classList.remove('rec'); voiceHint.textContent = '语音识别没能启动，直接打字也行'; }
+    if (!micHandle) { micBtn.classList.remove('rec'); voiceHint.textContent = micErr || '语音识别没能启动，直接打字也行'; }
   };
 
   el.querySelector('[data-reset]')?.addEventListener('click', async () => {

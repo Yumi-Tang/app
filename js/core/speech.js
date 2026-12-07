@@ -1,14 +1,39 @@
 /* speech.js — 语音识别 / 语音播报 / 提示音 */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition | 0;
 
 export const asrSupported = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 export const ttsSupported = () => 'speechSynthesis' in window;
 
-let current = null;
+/* ---------------- 语音识别 ---------------- */
+let session = null;
+
+function endSession(s, notify) {
+  if (!s || s.closed) return;
+  s.closed = true;
+  clearTimeout(s.guard);
+  if (session === s) session = null;
+  if (notify && s.onEnd) s.onEnd(String(s.finalText || '').trim());
+}
+
+function stopSession(s) {
+  if (!s || s.closed || s.wantStop) return;
+  s.wantStop = true;
+  if (s.started) {
+    try { s.rec.stop(); } catch { try { s.rec.abort(); } catch { } }
+  }
+  /* 部分浏览器在 stop / 未启动时不再触发 onend，这里兜底收尾，避免界面卡在「正在听」 */
+  clearTimeout(s.guard);
+  s.guard = setTimeout(() => endSession(s, true), 400);
+}
 
 /** 开始识别，返回可停止的句柄 */
 export function listen({ onInterim, onFinal, onError, onEnd, lang = 'zh-CN', continuous = false } = {}) {
-  if (!asrSupported()) { onError && onError('当前浏览器不支持语音识别，请改用 Chrome / Edge / Safari，或直接输入文字'); return null; }
+  const old = session;
+  if (old) { endSession(old, false); try { old.rec.abort(); } catch { } }
+
+  if (!asrSupported()) {
+    onError && onError('当前浏览器不支持语音识别，请改用 Chrome / Edge / Safari，或直接输入文字');
+    return null;
+  }
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   const rec = new R();
   rec.lang = lang;
@@ -16,33 +41,56 @@ export function listen({ onInterim, onFinal, onError, onEnd, lang = 'zh-CN', con
   rec.interimResults = true;
   rec.maxAlternatives = 1;
 
-  let finalText = '';
+  const s = { rec, onEnd, finalText: '', closed: false, started: false, wantStop: false, guard: 0 };
+  session = s;
+
+  rec.onstart = () => {
+    s.started = true;
+    /* 会话已被结束（关闭界面 / 超时兜底）或提前点了结束：一启动立刻 abort，避免麦克风被孤立占用 */
+    if (s.closed || s.wantStop) { try { rec.abort(); } catch { } }
+  };
   rec.onresult = e => {
+    if (s.closed) return;
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
-      if (r.isFinal) finalText += r[0].transcript;
+      if (r.isFinal) s.finalText += r[0].transcript;
       else interim += r[0].transcript;
     }
-    if (interim) onInterim && onInterim(finalText + interim);
-    if (finalText) onFinal && onFinal(finalText.trim());
+    if (interim) onInterim && onInterim((s.finalText + interim).trim());
+    if (s.finalText) onFinal && onFinal(s.finalText.trim());
   };
   rec.onerror = e => {
+    if (s.closed) return;
     const map = {
       'not-allowed': '麦克风权限被拒绝，请在浏览器设置中允许',
+      'service-not-allowed': '浏览器没有开放语音识别，请检查系统权限，或改用 Chrome / Safari',
       'no-speech': '没听到声音，再试一次',
       'audio-capture': '找不到麦克风',
       'network': '识别服务需要联网',
+      'language-not-supported': '当前语言不支持识别',
       'aborted': ''
     };
     if (map[e.error] !== '') onError && onError(map[e.error] || `识别出错（${e.error}）`);
+    if (e.error !== 'aborted' && e.error !== 'no-speech') {
+      clearTimeout(s.guard);
+      s.guard = setTimeout(() => {
+        try { rec.abort(); } catch { }
+        endSession(s, true);
+      }, 400);
+    }
   };
-  rec.onend = () => { onEnd && onEnd(finalText.trim()); current = null; };
-  try { rec.start(); current = rec; } catch (e) { onError && onError('启动识别失败：' + e.message); return null; }
-  return { stop: () => { try { rec.stop(); } catch { } }, abort: () => { try { rec.abort(); } catch { } } };
+  rec.onend = () => endSession(s, true);
+
+  try { rec.start(); } catch (e) {
+    endSession(s, false);
+    onError && onError('启动识别失败：' + (e && e.message ? e.message : e));
+    return null;
+  }
+  return { stop: () => stopSession(s), abort: () => stopSession(s) };
 }
 
-export const stopListening = () => { if (current) { try { current.stop(); } catch { } } };
+export const stopListening = () => { if (session) stopSession(session); };
 
 /* ---------------- 播报 ---------------- */
 let voicesCache = [];
@@ -58,17 +106,35 @@ if (ttsSupported()) {
   speechSynthesis.onvoiceschanged = () => { voicesCache = speechSynthesis.getVoices(); };
 }
 
+let speakTimer = 0;
+let ttsPrimed = false;
+
 export function speak(text, { rate = 1, pitch = 1, volume = 1, interrupt = true } = {}) {
   if (!ttsSupported() || !text) return;
-  if (interrupt) speechSynthesis.cancel();
+  clearTimeout(speakTimer);
+  if (interrupt) { try { speechSynthesis.cancel(); } catch { } }
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'zh-CN';
   u.rate = rate; u.pitch = pitch; u.volume = volume;
   const v = pickVoice(); if (v) u.voice = v;
-  speechSynthesis.speak(u);
+  const fire = () => {
+    try {
+      /* 修复手机 Chrome 取消后停在暂停态、新句子不出声 */
+      speechSynthesis.resume();
+      speechSynthesis.speak(u);
+    } catch { }
+  };
+  /* 第一次要在用户点击的同一拍里发声（iOS 要求手势）；之后错开一点，避开 cancel 吞掉新句子 */
+  if (!ttsPrimed) {
+    fire();
+    setTimeout(() => { ttsPrimed = true; }, 300);
+  } else speakTimer = setTimeout(fire, 90);
 }
 
-export function stopSpeak() { if (ttsSupported()) speechSynthesis.cancel(); }
+export function stopSpeak() {
+  clearTimeout(speakTimer);
+  if (ttsSupported()) { try { speechSynthesis.cancel(); } catch { } }
+}
 
 /* ---------------- 提示音 ---------------- */
 let ac = null;

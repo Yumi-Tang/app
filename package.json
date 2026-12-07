@@ -1,6 +1,6 @@
 {
   "name": "yumi-grid",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "private": true,
   "type": "module",
   "description": "Yumi · 一格：目标九宫格 / 习惯打卡 / 每日计划 / 纪念日 / 运动倒计时 / 复盘",

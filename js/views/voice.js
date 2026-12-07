@@ -4,8 +4,8 @@ import {
   getState, alive, upsert, mk, learn, findById, patch, checkinId, getCheckin, toggleCheckin
 } from '../core/store.js';
 import { openSheet, toast, esc, icon } from '../core/ui.js';
-import { listen, speak, asrSupported, stopListening } from '../core/speech.js';
-import { CATS, catOf, todayKey, ymd, addDays, parseYmd, humanDate, relativeDay, isEnterSubmit } from '../core/util.js';
+import { listen, asrSupported, stopListening, stopSpeak } from '../core/speech.js';
+import { CATS, catOf, todayKey, relativeDay, isEnterSubmit } from '../core/util.js';
 
 let sh = null;
 let rec = null;
@@ -13,6 +13,8 @@ let phase = 'idle';
 let text = '';
 let parsed = null;
 let edit = {};
+let hint = '';
+let token = 0;
 
 const catChips = sel => CATS.map(c => `<button class="pick cat ${sel === c.id ? 'on' : ''}" data-cat="${c.id}"
   style="${sel === c.id ? `background:${c.hex};color:#fff` : ''}">${c.name}</button>`).join('');
@@ -25,12 +27,14 @@ export function openVoice(prefill = '') {
   phase = prefill ? 'parsing' : 'idle';
   parsed = null;
   edit = {};
+  hint = '';
+  token += 1;
 
   sh = openSheet({
     title: '说一句，就记下',
     sub: '日程 / 待办 / 习惯 / 纪念日 / 倒计时',
     body: `<div data-voice></div>`,
-    onClose: () => { stopListening(); rec = null; }
+    onClose: () => { token += 1; stopListening(); rec = null; }
   });
   paint();
   if (prefill) setTimeout(() => doParse(prefill), 60);
@@ -48,7 +52,7 @@ function paint() {
         <button class="mic ${phase === 'listening' ? 'rec' : ''}" data-mic>
           ${icon(phase === 'listening' ? 'stop' : 'mic', 32)}
         </button>
-        <div class="mic-hint">${phase === 'listening' ? '正在听…再点一下结束' : asrSupported() ? '点一下，说完自动整理' : '当前浏览器不支持语音，直接打字也行'}</div>
+        <div class="mic-hint">${phase === 'listening' ? '正在听…再点一下结束' : hint || (asrSupported() ? '点一下，说完自动整理' : '当前浏览器不支持语音，直接打字也行')}</div>
       </div>
       <div class="transcript" data-trans style="margin-top:14px">${phase === 'listening' ? '<span class="interim">…</span>' : text ? esc(text) : '<span class="interim">例如：明天下午三点到四点项目评审</span>'}</div>
       <div class="row" style="margin-top:10px;gap:8px">
@@ -106,23 +110,41 @@ function paint() {
 }
 
 function startListening(host) {
+  if (phase === 'listening') return;
+  /* 播报和麦克风共用手机音频，先停掉播报再开麦 */
+  stopSpeak();
+  hint = '';
   phase = 'listening';
   paint();
   const h2 = sh.body.querySelector('[data-voice]');
+  const my = token;
   rec = listen({
     onInterim: t => {
+      if (my !== token) return;
       const el = h2.querySelector('[data-trans]');
       if (el) el.innerHTML = `${esc(t)}<span class="interim">…</span>`;
     },
-    onFinal: t => { text = t; },
-    onError: msg => { phase = 'idle'; toast(msg); paint(); },
+    onFinal: t => { if (my === token) text = t; },
+    onError: msg => {
+      if (my !== token) return;
+      hint = msg || '';
+      phase = 'idle';
+      paint();
+    },
     onEnd: t => {
+      if (my !== token) return;
       rec = null;
       if (t) text = t;
       if (text) doParse(text);
       else { phase = 'idle'; paint(); }
     }
   });
+  if (!rec) {
+    rec = null;
+    phase = 'idle';
+    if (!hint) hint = '语音识别没能启动，直接打字也行';
+    paint();
+  }
 }
 
 function doParse(input) {
@@ -231,7 +253,7 @@ function wireParsed(host) {
     edit[k] = el.value;
   }));
 
-  host.querySelector('[data-again]').onclick = () => { phase = 'idle'; text = ''; parsed = null; paint(); };
+  host.querySelector('[data-again]').onclick = () => { hint = ''; phase = 'idle'; text = ''; parsed = null; paint(); };
   host.querySelector('[data-confirm]').onclick = () => commit(host);
 }
 
