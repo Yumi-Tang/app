@@ -1,6 +1,6 @@
 /* habits.js — 习惯打卡：周矩阵 + 目标设置 + 统计 */
 import {
-  getState, subscribe, alive, getCheckin, upsert, remove, patch, patchSettings,
+  subscribe, alive, getCheckin, upsert, remove, patch, patchSettings,
   habitTargetText, habitShortTarget, habitRate, habitStreak, setCheckinValue, habitScheduledOn, habitDoneOn, habitInRange
 } from '../core/store.js';
 import { icon, toast, esc } from '../core/ui.js';
@@ -13,10 +13,7 @@ let rateDim = 'week';
 let unsub = null;
 let cleanupChart = null;
 
-const startOfWeekKey = dk => weekDates(parseYmd(dk))[0];
-
 function render(root) {
-  const s = getState();
   const all = alive('habits').sort((a, b) => (a.order || 0) - (b.order || 0));
   const anchorDates = weekDates(parseYmd(anchor));
   const wkFrom = anchorDates[0], wkTo = anchorDates[6];
@@ -93,7 +90,7 @@ function render(root) {
     const r = habitRate(h, dates);
     return `<div class="hstat" data-edit="${h.id}">
         <span class="nm">${esc(h.name)}</span>
-        <div class="bar ${r >= 0.999 ? 'ok' : ''}"><i style="width:${Math.round(r * 100)}%"></i></div>
+        <div class="bar ${r >= 0.999 ? 'ok' : ''}"><i style="width:${Math.round(Math.min(1, r) * 100)}%"></i></div>
         <span class="pc num">${Math.round(r * 100)}%</span>
       </div>`;
   }).join('') : '<p class="small dim">添加习惯后这里会出现完成率。</p>'}`
@@ -164,20 +161,10 @@ function trimBeforeFirstRecord(buckets) {
   return buckets;
 }
 
-/** 一个习惯在若干日期上的完成率；每周型按「周数 × 每周次数」折算 */
-function rateFor(h, dates) {
-  const t = h.target || {};
-  if (t.per !== 'week') return habitRate(h, dates);
-  const sched = dates.filter(d => habitScheduledOn(h, d));
-  if (!sched.length) return 0;
-  const weeks = new Set(sched.map(d => startOfWeekKey(d))).size || 1;
-  const done = sched.filter(d => { const c = getCheckin(h.id, d); return c && (Number(c.value) || 0) >= 1; }).length;
-  return Math.min(1, done / ((t.value || 1) * weeks));
-}
-
+/** 一个习惯在若干日期上的完成率；每周型由 habitRate 按「周数 × 每周目标」折算，可超额 */
 function rateSeries(h) {
   const buckets = rateBuckets();
-  return { labels: buckets.map(b => b.label), values: buckets.map(b => rateFor(h, b.dates)) };
+  return { labels: buckets.map(b => b.label), values: buckets.map(b => habitRate(h, b.dates)) };
 }
 
 const seriesAvg = s => (s.values.length ? s.values.reduce((a, b) => a + b, 0) / s.values.length : 0);

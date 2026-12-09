@@ -23,16 +23,6 @@ try { const saved = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); if (save
 
 const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ dim, filters })); } catch { } };
 
-const greeting = () => {
-  const h = new Date().getHours();
-  if (h < 5) return '夜深了';
-  if (h < 9) return '早上好';
-  if (h < 12) return '上午好';
-  if (h < 14) return '中午好';
-  if (h < 18) return '下午好';
-  return '晚上好';
-};
-
 const catDot = c => `<i style="width:6px;height:6px;border-radius:50%;background:${catOf(c).hex};display:inline-block;margin-right:4px"></i>`;
 
 /* ---------------- 主渲染 ---------------- */
@@ -40,7 +30,7 @@ function render(root) {
   const s = getState();
   const isToday = cursor === todayKey();
   const html = `
-    ${dim === 'day' ? dayTopbar(s, isToday) : rangeTopbar(isToday)}
+    ${dim === 'day' ? dayTopbar(isToday) : rangeTopbar(isToday)}
     <div class="page stack">
       <div class="seg" data-seg>
         <button data-dim="day" class="${dim === 'day' ? 'on' : ''}">日</button>
@@ -65,25 +55,33 @@ function render(root) {
 
 const filterChip = (k, label) => `<button class="chip ${filters[k] ? 'on' : ''}" data-f="${k}">${label}</button>`;
 
-function dayTopbar(s, isToday) {
+function dayTopbar(isToday) {
   const d = parseYmd(cursor);
-  const tasks = tasksOf(cursor), evs = eventsOf(cursor);
-  const dc = dayCompletion(cursor);
-  const evDone = evs.filter(e => e.done).length;
-  const sub = `${tasks.filter(t => !t.done).length} 件待办 · ${evs.length} 项日程${evDone ? `（完成 ${evDone}）` : ''}${dc ? ` · 打卡 ${dc.done}/${dc.total}` : ''}`;
+  const q = quoteOfDay(cursor, quoteSalt);
   return `
   <div class="topbar">
     <div class="grow">
-      <div class="date">${d.getFullYear()} · ${humanDate(cursor)}</div>
-      <h1>${isToday ? greeting() : relativeDay(cursor)}</h1>
-      <div class="sub">${sub}</div>
+      <div class="date">${d.getFullYear()} · ${humanDate(cursor)}${isToday ? '' : ` · ${relativeDay(cursor)}`}</div>
     </div>
     <div class="row" style="gap:8px">
       ${ttsSupported() ? `<button class="icon-btn" data-speak aria-label="朗读今日">${icon('speaker', 18)}</button>` : ''}
       <button class="icon-btn accent" data-quick aria-label="快速添加">${icon('plus', 20)}</button>
     </div>
   </div>
-  <div class="row-between" style="margin:10px 0 8px">
+
+  <div class="quote" style="margin-top:12px">
+    <div class="quote-tag"><span>${q.k}</span><span style="opacity:.5">·</span><span>每日金句</span></div>
+    <div class="quote-text">${esc(q.t)}</div>
+    <div class="quote-foot">
+      <span>${d.getMonth() + 1}月${d.getDate()}日</span>
+      <span class="row" style="gap:6px">
+        <button class="quote-btn" data-addquote>＋ 我的</button>
+        <button class="quote-btn" data-newquote>换一句 ${icon('refresh', 13)}</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="row-between" style="margin:12px 0 8px">
     <button class="icon-btn ghost" data-prev>${icon('left', 18)}</button>
     <button class="btn-pill" data-pickdate>
       <b class="num">${shortDate(cursor)}</b> ${WD_FULL[parseYmd(cursor).getDay()]}${isToday ? ' · 今天' : ''}
@@ -111,7 +109,6 @@ function rangeTopbar(isToday) {
 
 /* ---------------- 日 ---------------- */
 function dayBody(s) {
-  const q = quoteOfDay(cursor, quoteSalt);
   const tasks = tasksOf(cursor);
   const evs = eventsOf(cursor);
   const habits = alive('habits').filter(h => !h.archived);
@@ -120,18 +117,6 @@ function dayBody(s) {
   const doneTasks = tasks.filter(t => t.done).length;
 
   return `
-  <div class="quote">
-    <div class="quote-tag"><span>${q.k}</span><span style="opacity:.5">·</span><span>每日金句</span></div>
-    <div class="quote-text">${esc(q.t)}</div>
-    <div class="quote-foot">
-      <span>${parseYmd(cursor).getMonth() + 1}月${parseYmd(cursor).getDate()}日</span>
-      <span class="row" style="gap:6px">
-        <button class="quote-btn" data-addquote>＋ 我的</button>
-        <button class="quote-btn" data-newquote>换一句 ${icon('refresh', 13)}</button>
-      </span>
-    </div>
-  </div>
-
   <div class="tiles">
     <div class="tile"><div class="k">待办</div><div class="v num">${doneTasks}<small>/${tasks.length}</small></div></div>
     <div class="tile"><div class="k">打卡</div><div class="v num">${dc ? dc.done : 0}<small>/${dc ? dc.total : 0}</small></div></div>

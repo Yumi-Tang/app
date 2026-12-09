@@ -1,6 +1,6 @@
 /* timer.js — 运动倒计时（5 秒准备逐秒倒数 / 目标时间 / 一半播报 / 最后 10 秒倒数 / 自定义目标） */
-import { alive, upsert, mk, getState } from '../core/store.js';
-import { icon, toast, esc, openSheet } from '../core/ui.js';
+import { alive, upsert, remove, mk, getState } from '../core/store.js';
+import { icon, toast, esc, openSheet, confirmDialog } from '../core/ui.js';
 import { todayKey, ymd, weekDates } from '../core/util.js';
 import { speak, beep, unlockAudio, stopSpeak, ttsSupported, cnNumber } from '../core/speech.js';
 
@@ -141,7 +141,10 @@ function render(root, { keepState = false } = {}) {
             <span class="tiny dim num" style="width:34px">${ymd(new Date(w.at)).slice(5).replace('-', '/')}</span>
             <span class="small">${esc(w.type)}</span>
           </div>
-          <span class="tiny num dim">${w.seconds < 60 ? w.seconds + ' 秒' : Math.round(w.seconds / 60) + ' 分钟'}</span>
+          <span class="row" style="gap:4px">
+            <span class="tiny num dim">${w.seconds < 60 ? w.seconds + ' 秒' : Math.round(w.seconds / 60) + ' 分钟'}</span>
+            <button class="icon-btn ghost" data-delw="${w.id}" aria-label="删除这条记录" style="width:26px;height:26px">${icon('trash', 13)}</button>
+          </span>
         </div>`).join('') : '<p class="small dim">还没有记录，先来 1 分钟试试。</p>'}
     </div>
   </div>`;
@@ -319,6 +322,20 @@ function wire(root) {
   root.querySelector('[data-reset]').onclick = () => { if (isBusy() || phase === 'paused' || remain !== total) reset(); };
   root.querySelector('[data-finish]').onclick = () => { if (isBusy() || phase === 'paused' || remain < total) finish(false); };
   root.querySelector('[data-help]').onclick = () => speak(`${selType}，目标 ${fmtTarget(total)}。点击中间按钮开始，会先逐秒倒数五秒准备。`);
+  root.querySelectorAll('[data-delw]').forEach(b => b.onclick = async () => {
+    const w = alive('workouts').find(x => x.id === b.dataset.delw);
+    if (!w) return;
+    const dur = w.seconds < 60 ? `${w.seconds} 秒` : `${Math.round(w.seconds / 60)} 分钟`;
+    const ok = await confirmDialog({
+      title: '删除这条记录？',
+      text: `${w.type} · ${dur}，删掉后不再计入今天和本周的运动时长。`,
+      ok: '删除', danger: true
+    });
+    if (!ok) return;
+    remove('workouts', w.id);
+    toast('已删除');
+    if (rootEl) render(rootEl);
+  });
   root.querySelector('.page')?.addEventListener('click', e => {
     if (!editing || suppressClick) return;
     if (!e.target.closest('[data-types]')) { editing = false; render(root); }

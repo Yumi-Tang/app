@@ -1,5 +1,5 @@
 /* store.js — 本地优先的数据层（具名集合 + 墓碑删除，便于云端增量合并） */
-import { uid, todayKey, addDays, ymd, clamp, parseYmd } from './util.js';
+import { uid, todayKey, addDays, ymd, clamp, parseYmd, weekDates } from './util.js';
 
 const SCHEMA = 3;
 const COLLS = ['goals', 'habits', 'tasks', 'events', 'anniversaries', 'checkins', 'reviews', 'workouts', 'body', 'learning'];
@@ -489,23 +489,18 @@ export function habitDoneOn(h, dateKey) {
   return (Number(c.value) || 0) >= need;
 }
 
-/** 单个习惯在某个日期范围内的完成率 0..1 */
+/** 单个习惯在某个日期范围内的完成率，可以超过 1（超额完成）；每周型按「范围内周数 × 每周目标」折算 */
 export function habitRate(h, dates) {
   const t = h.target || {};
   const days = dates.filter(d => habitScheduledOn(h, d));
   if (!days.length) return 0;
-  if (t.type === 'time') {
-    const total = days.reduce((a, d) => {
-      const c = getCheckin(h.id, d);
-      return a + (c ? Number(c.value) || 0 : 0);
-    }, 0);
-    const need = t.per === 'day' ? (t.value || 1) * days.length : (t.value || 1);
-    return clamp(total / (need || 1));
-  }
-  // 次数 / 数量型：每周型看本周记了几次，每日型看完成了几天
-  const done = days.filter(d => habitDoneOn(h, d)).length;
-  const need = t.per === 'day' ? days.length : (t.value || 1);
-  return clamp(done / (need || 1));
+  const weeks = t.per === 'day' ? 0 : (new Set(days.map(d => weekDates(parseYmd(d))[0])).size || 1);
+  const need = t.per === 'day' ? (t.value || 1) * days.length : (t.value || 1) * weeks;
+  const total = days.reduce((a, d) => {
+    const c = getCheckin(h.id, d);
+    return a + (c ? Number(c.value) || 0 : 0);
+  }, 0);
+  return total / (need || 1);
 }
 
 /** 连续打卡天数（含今天，允许今天未打则不中断） */

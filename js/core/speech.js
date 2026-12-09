@@ -104,35 +104,61 @@ function pickVoice() {
 }
 if (ttsSupported()) {
   speechSynthesis.onvoiceschanged = () => { voicesCache = speechSynthesis.getVoices(); };
+  /* 冷启动先把语音列表拉一次，很多安卓机第一次 getVoices 是空的 */
+  try { speechSynthesis.getVoices(); } catch { }
 }
 
 let speakTimer = 0;
+let watchTimer = 0;
 let ttsPrimed = false;
 
-export function speak(text, { rate = 1, pitch = 1, volume = 1, interrupt = true } = {}) {
-  if (!ttsSupported() || !text) return;
-  clearTimeout(speakTimer);
-  if (interrupt) { try { speechSynthesis.cancel(); } catch { } }
+const ttsBusy = () => {
+  try { return !!speechSynthesis.speaking; } catch { return false; }
+};
+
+/* 每次都用新句子：安卓上重复 speak 同一个 utterance 对象不会出声 */
+function buildUtter(text, rate, pitch, volume) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'zh-CN';
   u.rate = rate; u.pitch = pitch; u.volume = volume;
   const v = pickVoice(); if (v) u.voice = v;
-  const fire = () => {
+  return u;
+}
+
+export function speak(text, { rate = 1, pitch = 1, volume = 1, interrupt = true } = {}) {
+  if (!ttsSupported() || !text) return;
+  clearTimeout(speakTimer);
+  clearTimeout(watchTimer);
+  /* 只有引擎真在出声时才 cancel：冷启动时空转 cancel → speak 会被安卓吞掉，这正是刚打开 App 不播报的原因 */
+  if (interrupt && ttsBusy()) { try { speechSynthesis.cancel(); } catch { } }
+
+  const fire = retry => {
+    const u = buildUtter(text, rate, pitch, volume);
+    u.onstart = () => { clearTimeout(watchTimer); };
     try {
       /* 修复手机 Chrome 取消后停在暂停态、新句子不出声 */
       speechSynthesis.resume();
       speechSynthesis.speak(u);
     } catch { }
+    /* 看门狗：0.6 秒还没出声说明引擎没接住，换一句新句子再试一次 */
+    if (!retry) {
+      watchTimer = setTimeout(() => {
+        if (ttsBusy()) return;
+        try { speechSynthesis.cancel(); } catch { }
+        speakTimer = setTimeout(() => fire(true), 80);
+      }, 600);
+    }
   };
   /* 第一次要在用户点击的同一拍里发声（iOS 要求手势）；之后错开一点，避开 cancel 吞掉新句子 */
   if (!ttsPrimed) {
-    fire();
+    fire(false);
     setTimeout(() => { ttsPrimed = true; }, 300);
-  } else speakTimer = setTimeout(fire, 90);
+  } else speakTimer = setTimeout(() => fire(false), 90);
 }
 
 export function stopSpeak() {
   clearTimeout(speakTimer);
+  clearTimeout(watchTimer);
   if (ttsSupported()) { try { speechSynthesis.cancel(); } catch { } }
 }
 
