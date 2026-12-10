@@ -12,6 +12,7 @@ let anchor = todayKey();
 let rateDim = 'week';
 let unsub = null;
 let cleanupChart = null;
+let lastClear = { key: '', at: 0 };
 
 function render(root) {
   const all = alive('habits').sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -278,25 +279,44 @@ function wire(root) {
     if (!h || !habitScheduledOn(h, date)) return;
 
     /* 长按格子 → 清零当天记录（点按只负责累加，可以超额完成） */
-    let pressTimer = null, longPressed = false;
-    const stopPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+    let pressTimer = null, longPressed = false, pressCk = null;
+    const stopPress = () => {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+      window.removeEventListener('pointerup', stopPress, true);
+      window.removeEventListener('pointercancel', stopPress, true);
+    };
     const clear = () => {
       const cur = getCheckin(id, date);
       if (!cur) return;
       remove('checkins', cur.id);
+      lastClear = { key: `${id}|${date}`, at: Date.now() };
       toast('已清零');
       if (navigator.vibrate) navigator.vibrate(8);
     };
     b.addEventListener('pointerdown', () => {
-      longPressed = false;
       stopPress();
-      pressTimer = setTimeout(() => { longPressed = true; clear(); }, 500);
+      longPressed = false;
+      const cur = getCheckin(id, date);
+      if (!cur) return;
+      pressCk = cur.id;
+      window.addEventListener('pointerup', stopPress, true);
+      window.addEventListener('pointercancel', stopPress, true);
+      pressTimer = setTimeout(() => {
+        const still = getCheckin(id, date);
+        if (!still || still.id !== pressCk) return;
+        longPressed = true;
+        clear();
+      }, 500);
     });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stopPress));
+    b.addEventListener('pointerleave', stopPress);
     b.addEventListener('contextmenu', e => e.preventDefault());
 
     b.onclick = () => {
+      stopPress();
       if (longPressed) { longPressed = false; return; }
+      const key = `${id}|${date}`;
+      if (lastClear.key === key && Date.now() - lastClear.at < 600) return;
       const t = h.target || {};
       /* 每周型：当天记一次，再点取消 */
       if (t.per === 'week') {

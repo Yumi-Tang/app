@@ -1,20 +1,21 @@
 /* review.js — 复盘（日/周/月）与统计分析 */
 import {
   getState, subscribe, alive, findById, upsert, mk, habitRate, habitStreak, getCheckin,
-  habitScheduledOn, areaProgress, goalProgress, dayCompletion
+  habitScheduledOn, areaProgress, goalProgress
 } from '../core/store.js';
 import { icon, toast, esc, ringSVG } from '../core/ui.js';
 import {
   todayKey, ymd, parseYmd, addDays, weekDates, weekRange, monthKey, isoWeekKey,
   humanDate, relativeDay, CATS, catOf, WD, MOODS, clamp, pct, addMonths, shortDate, isEnterSubmit
 } from '../core/util.js';
-import { radar, donut, line, autoRedraw } from '../core/charts.js';
+import { radar, donut, line, bars, autoRedraw } from '../core/charts.js';
 import { speak, stopSpeak, ttsSupported } from '../core/speech.js';
 
 let tab = 'review';     // review | stats
 let dim = 'day';        // day | week | month
 let anchor = todayKey();
-let habitDim = 'week';  // 习惯分析：week | month | year | all
+let habitDim = 'month';  // 习惯趋势：week | month | year
+let habitAnchor = todayKey();
 let cleanup = null;
 let unsub = null;
 
@@ -198,83 +199,102 @@ function periodReview(r) {
 }
 
 /* ---------------- 统计 ---------------- */
-/* ---------------- 每个习惯的分析（周 / 月 / 年 / 总） ---------------- */
+/* ---------------- 每个习惯的完成量趋势（周 / 月 / 年） ---------------- */
 const HABIT_DIMS = [
-  { d: 'week', label: '周' }, { d: 'month', label: '月' }, { d: 'year', label: '年' }, { d: 'all', label: '总' }
+  { d: 'week', label: '周' }, { d: 'month', label: '月' }, { d: 'year', label: '年' }
 ];
+const H_WD = ['一', '二', '三', '四', '五', '六', '日'];
 
-/** 当前维度的区间与标题 */
-function habitWindow() {
-  const today = todayKey();
-  const base = parseYmd(today);
-  if (habitDim === 'week') return { from: weekDates(base)[0], to: today, label: `本周 ${weekRange(base)}` };
+/** 按维度把选定区间分桶：一周 = 每天一根柱，一月 = 每周一根柱，一年 = 每月一根柱 */
+function habitBuckets() {
+  const base = parseYmd(habitAnchor);
+  const now = parseYmd(todayKey());
+  const y = base.getFullYear(), m = base.getMonth();
+  const atNow = dim => (dim === 'week' ? weekDates(base)[0] === weekDates(now)[0]
+    : dim === 'month' ? y === now.getFullYear() && m === now.getMonth()
+      : y === now.getFullYear());
+
+  if (habitDim === 'week') {
+    const buckets = weekDates(base).map((dk, i) => ({ label: H_WD[i], dates: [dk] }));
+    return { buckets, unit: '天', label: weekRange(base), back: '本周', atNow: atNow('week') };
+  }
+
   if (habitDim === 'month') {
-    return { from: ymd(new Date(base.getFullYear(), base.getMonth(), 1)), to: today, label: `${base.getFullYear()} 年 ${base.getMonth() + 1} 月` };
+    const weeks = new Map();
+    for (let k = 1; ; k++) {
+      const d = new Date(y, m, k);
+      if (d.getMonth() !== m) break;
+      const wk = weekDates(d)[0];
+      if (!weeks.has(wk)) weeks.set(wk, []);
+      weeks.get(wk).push(ymd(d));
+    }
+    const buckets = [...weeks.values()].map((dates, i) => ({ label: `${i + 1}周`, dates }));
+    return { buckets, unit: '周', label: `${y} 年 ${m + 1} 月`, back: '本月', atNow: atNow('month') };
   }
-  if (habitDim === 'year') return { from: ymd(new Date(base.getFullYear(), 0, 1)), to: today, label: `${base.getFullYear()} 年` };
-  return { from: '', to: today, label: '全部时间' };
+
+  const buckets = [];
+  for (let k = 0; k < 12; k++) {
+    const days = new Date(y, k + 1, 0).getDate();
+    buckets.push({ label: `${k + 1}月`, dates: Array.from({ length: days }, (_, i) => ymd(new Date(y, k, i + 1))) });
+  }
+  return { buckets, unit: '月', label: `${y} 年`, back: '今年', atNow: atNow('year') };
 }
 
-/** 逐日列出 [from, to] 的日期键 */
-function dateKeys(from, to) {
-  const out = [];
-  let d = parseYmd(from);
-  for (let i = 0; i < 3000; i++) {
-    const k = ymd(d);
-    if (k > to) break;
-    out.push(k);
-    d = addDays(d, 1);
-  }
-  return out;
-}
-
-/** 每个习惯的累计值 / 排期天数 / 完成率，一次遍历检查打卡记录避免反复查表 */
+/** 每个习惯在所选区间的完成量：柱子 = 每桶打卡值之和，total = 区间总量 */
 function habitStats() {
   const habits = alive('habits').filter(h => !h.archived).sort((a, b) => (a.order || 0) - (b.order || 0));
-  const win = habitWindow();
+  const trend = habitBuckets();
   const today = todayKey();
-  const ck = new Map();
   const first = new Map();
+  const allTotals = new Map();
   alive('checkins').forEach(c => {
-    ck.set(`${c.habitId}|${c.date}`, Number(c.value) || 0);
     const f = first.get(c.habitId);
     if (!f || c.date < f) first.set(c.habitId, c.date);
+    allTotals.set(c.habitId, (allTotals.get(c.habitId) || 0) + (Number(c.value) || 0));
   });
-  /* 总维度要回到每个习惯自己的起点：创建日期或第一次打卡 */
-  const fromOf = h => {
-    if (habitDim !== 'all') return win.from;
-    const f = [h.start, first.get(h.id)].filter(Boolean).sort()[0] || today;
-    return f > today ? today : f;
-  };
-  const starts = habits.map(fromOf).filter(Boolean).sort();
-  const dates = dateKeys(starts[0] || today, today);
   const rows = habits.map(h => {
-    const from = fromOf(h);
-    const weeks = new Set();
-    let sched = 0, total = 0, doneDays = 0;
-    dates.forEach(dk => {
-      if (dk < from || !habitScheduledOn(h, dk)) return;
-      sched++;
-      weeks.add(weekDates(parseYmd(dk))[0]);
-      const v = ck.get(`${h.id}|${dk}`) || 0;
-      total += v;
-      if (v > 0) doneDays++;
-    });
+    const from = [h.start, first.get(h.id)].filter(Boolean).sort()[0] || '';
     const t = h.target || {};
-    const need = t.per === 'day' ? (t.value || 1) * sched : (t.value || 1) * (weeks.size || 1);
     const unit = t.unit || (t.type === 'time' ? '分钟' : '次');
-    return { h, rate: need ? total / need : 0, total, doneDays, unit };
+    const sumOf = dates => dates.reduce((a, dk) => {
+      if (!habitScheduledOn(h, dk)) return a;
+      const c = getCheckin(h.id, dk);
+      return a + (c ? Number(c.value) || 0 : 0);
+    }, 0);
+    const values = trend.buckets.map(b => {
+      if (!b.dates.length) return null;
+      if (b.dates[0] > today) return null;
+      if (from && b.dates[b.dates.length - 1] < from) return null;
+      if (!b.dates.some(dk => habitScheduledOn(h, dk))) return null;
+      return sumOf(b.dates);
+    });
+    const dates = trend.buckets.flatMap(b => b.dates).filter(dk => dk <= today && (!from || dk >= from));
+    let doneDays = 0;
+    dates.forEach(dk => {
+      if (!habitScheduledOn(h, dk)) return;
+      if (sumOf([dk]) > 0) doneDays++;
+    });
+    return {
+      h, values, total: sumOf(dates), allTotal: allTotals.get(h.id) || 0,
+      doneDays, unit, target: t, empty: !values.some(v => v > 0)
+    };
   });
-  return { rows, win };
+  return { rows, trend };
 }
 
+const round1 = n => Math.round(n * 10) / 10;
+
 function fmtTotal(total, unit) {
-  const n = Math.round(total * 10) / 10;
-  if (unit === '分钟' && n >= 60) {
-    const hrs = Math.round((n / 60) * 10) / 10;
-    return `${hrs} 小时`;
-  }
+  const n = round1(total);
+  if (unit === '分钟' && n >= 60) return `${round1(n / 60)} 小时`;
   return `${n} ${unit}`;
+}
+
+/** 柱子上方的完成量短标签：45分 / 1.5h / 3次（0 不标，避免一片 0） */
+function fmtBar(v, unit) {
+  if (!v) return '';
+  if (unit === '分钟') return v >= 60 ? `${round1(v / 60)}h` : `${Math.round(v)}分`;
+  return `${round1(v)}${unit}`;
 }
 
 function statsBody() {
@@ -327,20 +347,29 @@ function statsBody() {
 
   <div class="card">
     <div class="card-head">
-      <div class="card-title"><i class="dot"></i>习惯分析</div>
+      <div class="card-title"><i class="dot"></i>习惯完成量</div>
       <div class="rate-tabs">
         ${HABIT_DIMS.map(x => `<button class="rtab ${habitDim === x.d ? 'on' : ''}" data-hdim="${x.d}">${x.label}</button>`).join('')}
       </div>
     </div>
-    <p class="tiny dim" style="margin:-2px 0 6px">${hab.win.label} · 超额完成会超过 100%</p>
+    <div class="row-between" style="margin:0 0 4px">
+      <button class="icon-btn ghost" data-hshift="-1">${icon('left', 18)}</button>
+      <b class="small num">${hab.trend.label}</b>
+      <button class="icon-btn ghost" data-hshift="1">${icon('right', 18)}</button>
+    </div>
+    <div class="row-between" style="margin:0 0 6px;gap:8px">
+      <span class="tiny dim grow">每根柱子代表 1 ${hab.trend.unit} · 柱上是完成量</span>
+      ${hab.trend.atNow ? '' : `<button class="chip" data-htoday>回到${hab.trend.back}</button>`}
+    </div>
     ${hab.rows.length ? hab.rows.map(r => `
-      <div style="padding:7px 0;border-bottom:1px solid var(--line-2)">
-        <div class="hstat" style="padding:0">
+      <div class="htrend">
+        <div class="row-between">
           <span class="nm">${r.h.icon ? `<i class="hicon">${esc(r.h.icon)}</i>` : ''}${esc(r.h.name)}</span>
-          <div class="bar ${r.rate >= 0.999 ? 'ok' : ''}"><i style="width:${Math.round(Math.min(1, r.rate) * 100)}%"></i></div>
-          <span class="pc num">${Math.round(r.rate * 100)}%</span>
+          <span class="pc num">共 ${fmtTotal(r.total, r.unit)} · 累计 ${fmtTotal(r.allTotal, r.unit)}</span>
         </div>
-        <div class="hstat-note">打卡 ${r.doneDays} 天 · 累计 ${fmtTotal(r.total, r.unit)}</div>
+        ${r.empty ? '<p class="tiny dim" style="margin:8px 0 4px">这段时间还没有记录</p>'
+    : `<canvas class="chart" data-hbar="${r.h.id}" style="height:${habitDim === 'year' ? 104 : 92}px"></canvas>`}
+        <div class="hstat-note" style="padding-left:0;margin:2px 0 0">打卡 ${r.doneDays} 天 · 目标 ${r.target.value || 1} ${r.unit}/${r.target.per === 'week' ? '周' : '天'}</div>
       </div>`).join('') : '<p class="small dim">还没有习惯</p>'}
   </div>
 
@@ -391,6 +420,16 @@ function draw(root) {
       }
       line(t, vals, labels, { min: 0, max: 1 });
     }
+    const hs = habitStats();
+    const hlabels = hs.trend.buckets.map(b => b.label);
+    hs.rows.forEach(row => {
+      const cv = root.querySelector(`[data-hbar="${row.h.id}"]`);
+      if (cv) bars(cv, row.values, hlabels, {
+        accent: row.h.color || '#2E9E68',
+        ref: null,
+        valueFmt: v => fmtBar(v, row.unit)
+      });
+    });
   } else if (dim === 'month') {
     const h = root.querySelector('[data-heat]');
     if (h) {
@@ -419,6 +458,18 @@ function wire(root) {
   root.querySelectorAll('[data-hdim]').forEach(b => b.onclick = () => {
     if (habitDim === b.dataset.hdim) return;
     habitDim = b.dataset.hdim;
+    render(root);
+  });
+  root.querySelectorAll('[data-hshift]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.hshift;
+    const d = parseYmd(habitAnchor);
+    habitAnchor = habitDim === 'week' ? ymd(addDays(d, n * 7))
+      : habitDim === 'month' ? ymd(new Date(d.getFullYear(), d.getMonth() + n, 1))
+        : ymd(new Date(d.getFullYear() + n, 0, 1));
+    render(root);
+  });
+  root.querySelector('[data-htoday]')?.addEventListener('click', () => {
+    habitAnchor = todayKey();
     render(root);
   });
   root.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => {

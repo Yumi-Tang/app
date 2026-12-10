@@ -203,9 +203,8 @@ html[data-theme="dark"] .quote{background:linear-gradient(135deg,#1D2127,#2A2F38
   content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;
   background:radial-gradient(circle,rgba(232,81,60,.4),transparent 68%);
 }
-.quote-tag{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.5);display:flex;gap:8px;align-items:center}
-.quote-text{font-size:17px;line-height:1.72;font-weight:500;margin:10px 0 12px;position:relative;z-index:1}
-.quote-foot{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.42)}
+.quote-text{font-size:17px;line-height:1.72;font-weight:500;margin:0 0 12px;position:relative;z-index:1}
+.quote-foot{display:flex;align-items:center;justify-content:flex-end;font-size:12px;color:rgba(255,255,255,.42)}
 .quote-btn{color:rgba(255,255,255,.72);display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.09)}
 .quote-btn:active{background:rgba(255,255,255,.18)}
 

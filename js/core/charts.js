@@ -185,6 +185,85 @@ export function line(canvas, values, labels, { accent, min = 0, max = 1, ref = n
   });
 }
 
+export function bars(canvas, values, labels, {
+  accent, ref = 1, showRef = true, valueFmt = null, showValues = true
+} = {}) {
+  const { ctx, W, H } = fit(canvas);
+  const col = accent || cssVar('--ok', '#2E9E68');
+  const grid = cssVar('--line-2', '#F1F1EC');
+  const ink3 = cssVar('--ink-3', '#9BA0A7');
+  const padL = 4, padR = 4, padT = 16, padB = 16;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const nums = values.filter(v => v != null && isFinite(v));
+  const peak = Math.max(1, ...nums);
+  const max = peak > 1 ? Math.ceil(peak * 10) / 10 : 1;
+  const Y = v => padT + ih - (Math.min(max, Math.max(0, v)) / max) * ih;
+  const n = values.length || 1;
+  const slot = iw / n;
+  const bw = Math.min(26, Math.max(4, slot * 0.62));
+  const tight = n > 8;
+  const showVal = showValues && ih >= 26 && n <= 12;
+  const hasRef = ref != null && isFinite(ref);
+  const fmt = valueFmt || (v => `${Math.round(v * 100)}%`);
+
+  ctx.strokeStyle = grid;
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padL, padT + ih); ctx.lineTo(W - padR, padT + ih); ctx.stroke();
+
+  if (showRef && hasRef && ref <= max) {
+    const y = Y(ref);
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = hexA(col, 0.45);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.restore();
+  }
+
+  values.forEach((v, i) => {
+    if (v == null || !isFinite(v)) return;
+    const cx = padL + slot * (i + 0.5);
+    const x = cx - bw / 2;
+    const y = Y(v);
+    const h = Math.max(2, padT + ih - y);
+    const on = hasRef ? v >= ref : v > 0;
+    ctx.fillStyle = on ? col : hexA(col, hasRef ? 0.3 : 0.25);
+    barPath(ctx, x, y, bw, h, Math.min(bw / 2, 4));
+    ctx.fill();
+    if (showVal) {
+      const txt = fmt(v);
+      if (txt) {
+        ctx.fillStyle = on ? col : ink3;
+        ctx.font = FONT(tight ? 8.5 : 9.5, 600);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(txt, cx, y - 3);
+      }
+    }
+  });
+
+  ctx.fillStyle = ink3;
+  ctx.font = FONT(9.5);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const step = slot >= 22 ? 1 : Math.ceil(labels.length / Math.max(8, Math.floor(iw / 28))) || 1;
+  labels.forEach((lb, i) => {
+    if (!lb || (i % step && i !== labels.length - 1)) return;
+    ctx.fillText(lb, padL + slot * (i + 0.5), padT + ih + 4);
+  });
+}
+
+function barPath(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, h);
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+}
+
 function hexA(hex, a) {
   const h = String(hex).trim();
   if (h.startsWith('rgb')) return h.replace(/rgba?\(([^)]+)\)/, (m, p) => `rgba(${p.split(',').slice(0, 3).join(',')},${a})`);

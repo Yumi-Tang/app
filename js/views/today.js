@@ -1,6 +1,6 @@
 /* today.js — 今日：金句 / 待办 / 时间轴 / 日·周·月 维度 */
 import {
-  getState, subscribe, alive, tasksOf, eventsOf, dayCompletion, areaProgress,
+  getState, subscribe, alive, tasksOf, eventsOf, dayCompletion,
   annivInfo, patch, upsert, remove, mk, toggleCheckin, getCheckin, findById
 } from '../core/store.js';
 import {
@@ -70,10 +70,8 @@ function dayTopbar(isToday) {
   </div>
 
   <div class="quote" style="margin-top:12px">
-    <div class="quote-tag"><span>${q.k}</span><span style="opacity:.5">·</span><span>每日金句</span></div>
     <div class="quote-text">${esc(q.t)}</div>
     <div class="quote-foot">
-      <span>${d.getMonth() + 1}月${d.getDate()}日</span>
       <span class="row" style="gap:6px">
         <button class="quote-btn" data-addquote>＋ 我的</button>
         <button class="quote-btn" data-newquote>换一句 ${icon('refresh', 13)}</button>
@@ -111,19 +109,8 @@ function rangeTopbar(isToday) {
 function dayBody(s) {
   const tasks = tasksOf(cursor);
   const evs = eventsOf(cursor);
-  const habits = alive('habits').filter(h => !h.archived);
-  const dc = dayCompletion(cursor);
-  const goalsAvg = Math.round([0, 1, 2, 3, 4, 5, 6, 7].reduce((a, c) => a + areaProgress(c), 0) / 8);
-  const doneTasks = tasks.filter(t => t.done).length;
 
   return `
-  <div class="tiles">
-    <div class="tile"><div class="k">待办</div><div class="v num">${doneTasks}<small>/${tasks.length}</small></div></div>
-    <div class="tile"><div class="k">打卡</div><div class="v num">${dc ? dc.done : 0}<small>/${dc ? dc.total : 0}</small></div></div>
-    <div class="tile"><div class="k">日程</div><div class="v num">${evs.length}</div></div>
-    <div class="tile"><div class="k">目标</div><div class="v num">${goalsAvg}<small>%</small></div></div>
-  </div>
-
   ${filters.task ? todoCard(tasks) : ''}
   ${filters.event ? timelineCard(evs) : ''}
   ${filters.anniv ? annivCard(cursor) : ''}
